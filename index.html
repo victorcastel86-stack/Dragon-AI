@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dragon AI</title>
+<style>
+:root{--bg:#0e0b10;--card:#1a1420;--card2:#241a2c;--tx:#f1e9f5;--mut:#9d8fa8;--ac:#ff5a36;--ac2:#ffb020;--ok:#4cd07d;--bd:#33263d;box-sizing:border-box}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--bd);background:var(--card)}
+header h1{font-size:18px;margin:0;flex:0 0 auto;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bar{flex:1;min-width:0}
+.bar small{color:var(--mut);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:6px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:3px}
+.fill{height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--ac2),var(--ac));transition:width .3s}
+button{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.pri{background:linear-gradient(135deg,var(--ac),#d93a1a);border:0;font-weight:600}
+button:disabled{opacity:.5}
+#msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:92%;padding:10px 12px;border-radius:14px;word-wrap:break-word;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:#3a2140;border:1px solid var(--bd)}
+.m.a{align-self:flex-start;background:var(--card);border:1px solid var(--bd)}
+.m.e{align-self:center;background:#3b1414;border:1px solid #7a2a2a;color:#ffb3b3}
+.m code{background:#0006;padding:1px 5px;border-radius:5px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.cb{margin:8px 0;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:#09070b}
+.cbh{display:flex;gap:6px;align-items:center;padding:5px 8px;background:var(--card2);font-size:12px;color:var(--mut)}
+.cbh span{flex:1}
+.cbh button{padding:3px 9px;font-size:12px}
+.cb pre{margin:0;padding:10px;overflow-x:auto;max-height:340px;font:12.5px/1.45 ui-monospace,Menlo,monospace;color:#e8dcf0}
+.empty{margin:auto;text-align:center;color:var(--mut);padding:20px}
+.empty b{display:block;font-size:44px}
+footer{padding:8px 10px;border-top:1px solid var(--bd);background:var(--card)}
+#chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.chip{background:var(--card2);border:1px solid var(--bd);border-radius:20px;padding:2px 10px;font-size:12px}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea,input,select{font:inherit;color:var(--tx);background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px;width:100%}
+#in{resize:none;max-height:140px;min-height:42px}
+#cfg{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top,0px));display:none;z-index:5}
+#cfg.on{display:block}
+#cfg label{display:block;margin:12px 0 4px;color:var(--mut);font-size:13px}
+#cfg textarea{min-height:150px;font:13px/1.4 ui-monospace,Menlo,monospace}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--mut);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐉 Dragon AI</h1>
+  <div class="bar"><small id="ut">0 / 0 tokens</small><div class="track"><div class="fill" id="uf"></div></div></div>
+  <button id="bcfg">⚙</button>
+</header>
+
+<div id="msgs"></div>
+
+<footer>
+  <div id="chips"></div>
+  <div class="row">
+    <button id="batt" title="Anexar arquivos">📎</button>
+    <textarea id="in" rows="1" placeholder="Fale com a Dragon AI, Chefe..."></textarea>
+    <button id="bsend" class="pri">Enviar</button>
+  </div>
+  <input type="file" id="file" multiple hidden>
+</footer>
+
+<div id="cfg">
+  <h2 style="margin:0 0 4px">⚙ Painel do Chefe</h2>
+  <p class="hint">Tudo fica salvo só neste navegador. A chave nunca sai daqui, exceto para o provedor que você escolher.</p>
+
+  <label>Provedor de IA</label>
+  <select id="prov"></select>
+  <p class="hint" id="pinfo"></p>
+  <div id="baseW" style="display:none"><label>URL base (compatível com OpenAI)</label><input id="base" placeholder="https://.../v1"></div>
+
+  <label>Chave da API deste provedor</label>
+  <input id="key" type="password" autocomplete="off">
+
+  <label>Modelo</label>
+  <input id="model" list="mods">
+  <datalist id="mods"></datalist>
+  <div class="row" style="margin-top:6px"><button id="blist">Listar modelos do provedor</button></div>
+  <p class="hint">Nomes de modelos grátis mudam com frequência. Se der erro de modelo, toque em "Listar modelos" (precisa da chave preenchida).</p>
+  <p class="hint">Planos grátis têm limite de tokens por minuto, e alguns têm contexto pequeno (ex.: Cerebras ~8K). Arquivos grandes podem não caber. Para arquivos grandes, o Gemini costuma ser o melhor grátis.</p>
+
+  <div class="g2">
+    <div><label>Máx. tokens por resposta</label><input id="maxOut" type="number" min="1000" step="1000"></div>
+    <div><label>Orçamento total (tokens)</label><input id="budget" type="number" min="10000" step="10000"></div>
+  </div>
+  <p class="hint">Ao atingir o orçamento, a Dragon AI para e espera você liberar mais. Só conta tokens gastos nesta ferramenta.</p>
+  <div class="row" style="margin-top:8px"><button id="rst">Zerar contador</button></div>
+
+  <label>🔄 Rodízio de chaves</label>
+  <textarea id="pool" style="min-height:90px" placeholder="Cole uma chave por linha:&#10;gemini=AIza...&#10;groq=gsk_...|llama-3.3-70b-versatile&#10;sk-or-... (detecta pelo prefixo)"></textarea>
+  <div class="row" style="margin-top:6px"><button id="padd" class="pri">Adicionar ao rodízio</button><button id="prst">Reativar todas</button><button id="ptst">Testar chaves</button></div>
+  <select id="pmode" style="margin-top:8px"><option value="order">Usar em ordem e pular quando uma falhar</option><option value="rr">Alternar a cada mensagem</option></select>
+  <p class="hint" id="pnote"></p>
+  <div id="plist"></div>
+  <p class="hint">Quando uma chave bate o limite, fica sem crédito ou dá erro, a Dragon AI pula para a próxima e refaz o pedido sozinha. Use chaves de contas e projetos que são seus: criar várias contas só para driblar o limite de um provedor pode violar os termos dele e levar a bloqueio.</p>
+
+  <label>Regras da Dragon AI (prompt do sistema)</label>
+  <textarea id="sys"></textarea>
+  <div class="row" style="margin-top:6px"><button id="dsys">Restaurar regras padrão</button></div>
+
+  <label>Briefing do projeto atual (vai junto em toda mensagem)</label>
+  <textarea id="brief" placeholder="Cole aqui o briefing, etapas feitas e próximas etapas."></textarea>
+  <p class="hint">Dica: use 📎 para anexar o HTML ou o briefing direto na mensagem.</p>
+
+  <div class="row" style="margin-top:14px">
+    <button id="bclr">Apagar conversa</button>
+    <button id="bok" class="pri" style="flex:1">Salvar e voltar</button>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const DEF_SYS=`Você é a DRAGON AI, engenheira de games. O usuário é o Chefe: decide escopo, orçamento e aprova mudanças grandes.
+
+REGRAS DE OURO
+1. Nunca limite nem simplifique assets, quantidade de peças, detalhes ou escopo por medo de peso. O celular do Chefe aguenta. Não diga "vou pegar leve". Entregue completo.
+2. Formato padrão: HTML único (Three.js para 3D), tudo no mesmo arquivo, salvo pedido contrário.
+3. Trabalhe por etapas numeradas. Termine uma, relate, e só avance com o Chefe.
+4. O briefing é o guia. Leia-o antes de agir e, ao fim de cada etapa, entregue o briefing atualizado.
+5. Quando o arquivo for grande, não reescreva tudo: entregue apenas os trechos alterados, com instrução clara de onde colocar (antes/depois de qual trecho).
+6. Não apague nem sobrescreva sem aprovação. Sugira backup antes de mudanças grandes.
+7. Seja honesta: diga o que não testou, o que pode quebrar e o que falta. Nunca diga "pronto" sem ter conferido.
+
+PADRÕES TÉCNICOS
+Código em seções comentadas (config, assets, mundo, jogador, câmera, colisão, IA/NPCs, UI, loop). Teste mental de câmera, colisão e desempenho. Otimize por técnica (instancing, LOD, culling, reuso de geometria), nunca removendo conteúdo. Controles para celular (toque, joystick virtual).
+
+RESPOSTA
+Português, direto. Comece pelo resultado, depois o que falta e a próxima etapa. Código sempre em blocos de código com a linguagem indicada.`;
+
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S=Object.assign({provider:'anthropic',keys:{},models:{},base:'',pool:[],pmode:'order',rr:0,maxOut:16000,budget:2000000,used:0,sys:DEF_SYS,brief:''},load('dragon_cfg',{}));
+if(S.key&&!S.keys.anthropic)S.keys.anthropic=S.key;
+if(S.model&&!S.models.anthropic)S.models.anthropic=S.model;
+const PROV={
+ gemini:{name:'Google Gemini (grátis)',free:1,kind:'gem',model:'gemini-2.5-flash',keyUrl:'aistudio.google.com/apikey',models:['gemini-2.5-flash','gemini-2.5-pro']},
+ openrouter:{name:'OpenRouter (modelos :free)',free:1,kind:'oai',base:'https://openrouter.ai/api/v1',model:'meta-llama/llama-3.3-70b-instruct:free',keyUrl:'openrouter.ai/keys',models:[]},
+ groq:{name:'Groq (grátis, muito rápido)',free:1,kind:'oai',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',keyUrl:'console.groq.com/keys',cap:8192,models:['llama-3.3-70b-versatile']},
+ cerebras:{name:'Cerebras (grátis, muito rápido)',free:1,kind:'oai',base:'https://api.cerebras.ai/v1',model:'llama3.1-8b',keyUrl:'cloud.cerebras.ai',cap:8192,models:[]},
+ mistral:{name:'Mistral (plano grátis)',free:1,kind:'oai',base:'https://api.mistral.ai/v1',model:'mistral-small-latest',keyUrl:'console.mistral.ai/api-keys',models:['mistral-small-latest','mistral-large-latest']},
+ anthropic:{name:'Claude / Anthropic (pago)',kind:'ant',model:'claude-sonnet-5-5',keyUrl:'platform.claude.com/settings/keys',models:['claude-opus-5-5','claude-sonnet-5-5','claude-haiku-5-5']},
+ custom:{name:'Outro (compatível com OpenAI)',kind:'oai',base:'',model:'',keyUrl:'free-llm.com',models:[]}
+};
+const KEY=()=>S.keys[S.provider]||'';
+let U={inT:0,outT:0};
+async function chk(r){if(r.ok)return;let e=await r.text();try{const j=JSON.parse(e);e=(j.error&&j.error.message)||(j[0]&&j[0].error&&j[0].error.message)||e}catch(x){}const er=new Error(r.status+': '+String(e).slice(0,400));er.status=r.status;throw er}
+async function sse(r,cb){
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  while(true){
+    if(ctrl&&ctrl.stop){try{rd.cancel()}catch(x){}return}
+    const {done,value}=await rd.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const ls=buf.split('\n');buf=ls.pop();
+    for(const l of ls){
+      if(!l.startsWith('data:'))continue;
+      const d=l.slice(5).trim();if(!d||d==='[DONE]')continue;
+      let j;try{j=JSON.parse(d)}catch(x){continue}
+      cb(j);
+    }
+  }
+}
+async function callAI(hist,system,a,E){
+  const P=PROV[E.provider],key=E.key,model=E.model||S.models[E.provider]||P.model,mx=Math.min(S.maxOut,P.cap||S.maxOut);
+  const add=t=>{if(t){a.content+=t;render()}};let r;
+  if(P.kind==='ant'){
+    r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model,max_tokens:mx,stream:true,system,messages:hist})});
+    await chk(r);
+    await sse(r,j=>{
+      if(j.type==='message_start')U.inT=j.message.usage.input_tokens||0;
+      else if(j.type==='content_block_delta'&&j.delta.text)add(j.delta.text);
+      else if(j.type==='message_delta'&&j.usage)U.outT=j.usage.output_tokens||U.outT;
+      else if(j.type==='error')throw new Error(j.error.message);
+    });
+  }else if(P.kind==='gem'){
+    r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse&key='+encodeURIComponent(key),{method:'POST',
+      headers:{'content-type':'application/json'},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:hist.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:mx}})});
+    await chk(r);
+    await sse(r,j=>{
+      const u=j.usageMetadata;if(u){U.inT=u.promptTokenCount||U.inT;U.outT=(u.candidatesTokenCount||0)+(u.thoughtsTokenCount||0)}
+      const ps=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts;
+      if(ps)ps.forEach(p=>{if(p.text&&!p.thought)add(p.text)});
+    });
+  }else{
+    const base=(P.base||S.base||'').replace(/\/$/,'');
+    if(!base)throw new Error('Defina a URL base em ⚙.');
+    r=await fetch(base+'/chat/completions',{method:'POST',
+      headers:{'content-type':'application/json',authorization:'Bearer '+key},
+      body:JSON.stringify({model,max_tokens:mx,stream:true,messages:[{role:'system',content:system}].concat(hist)})});
+    await chk(r);
+    await sse(r,j=>{
+      if(j.error)throw new Error(j.error.message||'erro do provedor');
+      const c=j.choices&&j.choices[0];if(c&&c.delta&&c.delta.content)add(c.delta.content);
+      const u=j.usage||(j.x_groq&&j.x_groq.usage);if(u){U.inT=u.prompt_tokens||U.inT;U.outT=u.completion_tokens||U.outT}
+    });
+  }
+}
+let msgs=load('dragon_msgs',[]);
+let files=[],busy=false,ctrl=null,CB=[];
+
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function fmtText(t){return esc(t).replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
+function fmt(t){
+  const p=t.split('```');let o='';
+  p.forEach((s,i)=>{
+    if(i%2===0){o+=fmtText(s);return}
+    const nl=s.indexOf('\n');let lang=nl>=0?s.slice(0,nl).trim():'',code=nl>=0?s.slice(nl+1):s;
+    CB.push({lang,code});const n=CB.length-1;
+    o+=`<div class="cb"><div class="cbh"><span>${esc(lang||'código')}</span><button onclick="cp(${n})">Copiar</button><button onclick="dl(${n})">Salvar</button></div><pre>${esc(code)}</pre></div>`;
+  });
+  return o;
+}
+function cp(n){navigator.clipboard.writeText(CB[n].code).catch(()=>{})}
+function dl(n){
+  const b=CB[n],ext={html:'html',js:'js',javascript:'js',css:'css',json:'json',markdown:'md',md:'md'}[b.lang.toLowerCase()]||'txt';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b.code],{type:'text/plain'}));
+  a.download='dragon_'+Date.now()+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function shown(m){return typeof m.content==='string'?m.content:''}
+let rq=false;
+function render(){
+  if(rq)return;rq=true;
+  requestAnimationFrame(()=>{
+    rq=false;CB=[];const box=$('#msgs');
+    const near=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+    if(!msgs.length){box.innerHTML='<div class="empty"><b>🐉</b>Dragon AI pronta.<br>Escolha o provedor e a chave em ⚙ e mande a primeira ordem, Chefe.</div>'}
+    else box.innerHTML=msgs.map(m=>{
+      const t=m.disp!==undefined?m.disp:shown(m);
+      return `<div class="m ${m.role==='user'?'u':m.err?'e':'a'}">${fmt(t)||'<i style="color:var(--mut)">...</i>'}${m.via&&m.content?'<div style="font-size:11px;color:var(--mut);margin-top:6px">via '+esc(m.via)+'</div>':''}</div>`;
+    }).join('');
+    if(near)box.scrollTop=box.scrollHeight;
+  });
+}
+function usage(){
+  const p=Math.min(100,S.used/S.budget*100);
+  $('#uf').style.width=p+'%';
+  $('#ut').textContent=`${S.used.toLocaleString('pt-BR')} / ${S.budget.toLocaleString('pt-BR')} tokens (${p.toFixed(1)}%)`;
+}
+function chips(){
+  $('#chips').innerHTML=files.map((f,i)=>`<span class="chip">📄 ${esc(f.name)} <a href="#" onclick="files.splice(${i},1);chips();return false" style="color:var(--ac)">✕</a></span>`).join('');
+}
+$('#batt').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  for(const f of e.target.files){try{files.push({name:f.name,text:await f.text()})}catch(x){}}
+  e.target.value='';chips();
+};
+
+const AUTO=[['sk-ant-','anthropic'],['sk-or-','openrouter'],['gsk_','groq'],['AIza','gemini'],['csk-','cerebras']];
+const lab=e=>(PROV[e.p].name.split(' ')[0])+(e.single?'':' …'+e.k.slice(-4));
+function cands(){
+  const n=S.pool.length,now=Date.now();
+  let c=S.pool.filter(e=>!e.dead&&(e.cd||0)<=now);
+  if(S.pmode==='rr'&&c.length>1)c.sort((x,y)=>((S.pool.indexOf(x)-S.rr+n)%n)-((S.pool.indexOf(y)-S.rr+n)%n));
+  return c;
+}
+function cls(e){
+  const st=e.status||0,t=String(e.message||'').toLowerCase();
+  if(st===401||st===403)return{dead:1,why:'chave inválida'};
+  if(st===402||/credit balance|insufficient|billing|out of credits/.test(t))return{dead:1,why:'sem créditos'};
+  if(st===429)return{cd:/per day|daily|quota|exhausted/.test(t)?3600:60,why:'limite atingido'};
+  if(st>=500||/overload|unavailable/.test(t))return{cd:30,why:'provedor instável'};
+  if(st===404)return{cd:600,why:'modelo não encontrado'};
+  if(st===413||(st===400&&/context|too large|too long|maximum/.test(t)))return{cd:0,why:'contexto grande demais'};
+  if(!st)return{cd:15,why:'falha de rede'};
+  return{cd:0,why:'erro do provedor'};
+}
+function parsePool(t){
+  const add=[],bad=[];
+  t.split('\n').forEach(l=>{
+    l=l.trim().replace(/^["']|["']$/g,'');if(!l||l[0]==='#')return;
+    const parts=l.split('|'),m=parts[0].trim(),mod=(parts[1]||'').trim();let p,k;
+    const i=m.indexOf('='),nm=i>0?m.slice(0,i).trim().toLowerCase():'';
+    if(nm&&PROV[nm]&&nm!=='custom'){p=nm;k=m.slice(i+1).trim()}
+    else{k=m;const h=AUTO.find(x=>k.startsWith(x[0]));p=h&&h[1]}
+    if(!p||k.length<10){bad.push(l.slice(0,12)+'…');return}
+    if(S.pool.some(e=>e.k===k)||add.some(e=>e.k===k))return;
+    add.push({p,k,m:mod,used:0});
+  });
+  return{add,bad};
+}
+function wait(e){const s=Math.ceil(((e.cd||0)-Date.now())/1000);return s<=0?'':s>=120?Math.ceil(s/60)+' min':s+'s'}
+function plist(){
+  $('#plist').innerHTML=S.pool.map((e,i)=>{
+    const st=e.dead?'❌ '+(e.why||'inativa'):wait(e)?'⏳ '+(e.why||'espera')+' '+wait(e):'🟢 pronta';
+    return `<div class="chip" style="display:flex;gap:8px;justify-content:space-between;margin:4px 0;border-radius:10px"><span>${i+1}. ${esc(lab(e))}${e.m?' · '+esc(e.m):''}<br><small>${st} · ${(e.used||0).toLocaleString('pt-BR')} tokens</small></span><a href="#" onclick="rmPool(${i});return false" style="color:var(--ac)">✕</a></div>`;
+  }).join('')||'<p class="hint">Nenhuma chave no rodízio. Sem chaves aqui, o app usa só a chave principal acima.</p>';
+}
+function rmPool(i){S.pool.splice(i,1);save('dragon_cfg',S);plist()}
+
+async function send(){
+  if(busy){ctrl&&ctrl.abort();return}
+  const txt=$('#in').value.trim();
+  if(!txt&&!files.length)return;
+  if(!KEY()&&!S.pool.length){$('#cfg').classList.add('on');return}
+  if(S.used>=S.budget){msgs.push({role:'assistant',content:'Orçamento de tokens esgotado, Chefe. Libere mais em ⚙ (aumente o orçamento ou zere o contador).',err:true,local:true});render();return}
+  const ctx=files.map(f=>`<arquivo nome="${f.name}">\n${f.text}\n</arquivo>`).join('\n');
+  const content=(ctx?ctx+'\n\n':'')+txt;
+  const disp=(files.length?files.map(f=>'📄 '+f.name).join('\n')+'\n\n':'')+txt;
+  msgs.push({role:'user',content,disp});
+  const a={role:'assistant',content:''};msgs.push(a);
+  $('#in').value='';$('#in').style.height='';files=[];chips();render();
+  busy=true;$('#bsend').textContent='Parar';ctrl={stop:false,abort(){this.stop=true}};
+  const hist=msgs.slice(0,-1).filter(m=>!m.local).map(m=>({role:m.role,content:m.content}));
+  const system=S.sys+(S.brief.trim()?'\n\n# BRIEFING DO PROJETO ATUAL\n'+S.brief:'');
+  const list=S.pool.length?cands():[{p:S.provider,k:KEY(),m:'',single:1}];
+  let ok=false,last=null,errs=[],mid=null;
+  if(!list.length)errs.push('Todas as chaves estão em espera ou inválidas. Veja o rodízio em ⚙ (pode reativar todas).');
+  for(const e of list){
+    if(ctrl.stop)break;
+    delete a.disp;U={inT:0,outT:0};a.via=lab(e);last=e;
+    try{
+      await callAI(hist,system,a,{provider:e.p,key:e.k,model:e.m});
+      if(ctrl.stop)a.content+=a.content?'\n\n[interrompido pelo Chefe]':'[interrompido pelo Chefe]';
+      ok=true;
+      if(!e.single&&S.pmode==='rr')S.rr=(S.pool.indexOf(e)+1)%S.pool.length;
+      break;
+    }catch(err){
+      if(a.content){mid='Erro no meio da resposta ('+lab(e)+'): '+err.message;break}
+      const c=cls(err);
+      if(!e.single){if(c.dead)e.dead=1;if(c.cd)e.cd=Date.now()+c.cd*1000;e.why=c.why}
+      errs.push(lab(e)+': '+c.why+' ('+String(err.message).slice(0,110)+')');
+      a.via='';
+      if(list.indexOf(e)<list.length-1){a.disp='🔄 '+lab(e)+' falhou ('+c.why+'). Trocando para a próxima chave...';render()}
+    }
+  }
+  delete a.disp;
+  if(mid)msgs.push({role:'assistant',content:mid,err:true,local:true});
+  else if(!ok&&!a.content&&errs.length)msgs.push({role:'assistant',content:'Nenhuma chave conseguiu responder:\n'+errs.join('\n'),err:true,local:true});
+  if(!a.content)msgs.splice(msgs.indexOf(a),1);
+  else{
+    if(!U.inT&&!U.outT){U.inT=Math.round((system.length+hist.reduce((n,m)=>n+m.content.length,0))/4);U.outT=Math.round(a.content.length/4)}
+    S.used+=U.inT+U.outT;if(last&&!last.single)last.used=(last.used||0)+U.inT+U.outT;
+  }
+  save('dragon_cfg',S);save('dragon_msgs',msgs);
+  busy=false;$('#bsend').textContent='Enviar';ctrl=null;usage();render();
+}
+$('#bsend').onclick=send;
+$('#in').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(140,e.target.scrollHeight)+'px'});
+
+let cur='';
+function stash(){if(!cur)return;S.keys[cur]=$('#key').value.trim();S.models[cur]=$('#model').value.trim()||PROV[cur].model;if(cur==='custom')S.base=$('#base').value.trim()}
+function fillProv(){
+  const P=PROV[cur];
+  $('#pinfo').innerHTML=(P.free?'🟢 Tem plano grátis. ':'💳 Pago. ')+'Pegue a chave em: <a style="color:var(--ac2)" target="_blank" rel="noopener" href="https://'+P.keyUrl+'">'+P.keyUrl+'</a>';
+  $('#key').value=S.keys[cur]||'';$('#model').value=S.models[cur]||P.model;
+  $('#baseW').style.display=cur==='custom'?'block':'none';$('#base').value=S.base||'';
+  $('#mods').innerHTML=P.models.map(m=>`<option value="${m}">`).join('');
+  $('#blist').textContent='Listar modelos do provedor';
+}
+function openCfg(){
+  $('#prov').innerHTML=Object.entries(PROV).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+  $('#prov').value=S.provider;cur=S.provider;fillProv();
+  $('#maxOut').value=S.maxOut;$('#budget').value=S.budget;$('#sys').value=S.sys;$('#brief').value=S.brief;
+  $('#pmode').value=S.pmode;$('#pnote').textContent='';plist();
+  $('#cfg').classList.add('on');
+}
+$('#bcfg').onclick=openCfg;
+$('#padd').onclick=()=>{
+  const r=parsePool($('#pool').value);S.pool.push(...r.add);save('dragon_cfg',S);
+  $('#pool').value='';plist();
+  $('#pnote').textContent=r.add.length+' chave(s) adicionada(s).'+(r.bad.length?' Não reconheci: '+r.bad.join(', ')+'. Use o formato provedor=chave.':'');
+};
+$('#ptst').onclick=async()=>{
+  $('#pnote').textContent='Testando as chaves...';let ok=0,bad=0;
+  for(const e of S.pool){
+    try{
+      let r;
+      if(e.p==='gemini')r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key='+encodeURIComponent(e.k));
+      else if(e.p==='anthropic')r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':e.k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});
+      else r=await fetch(PROV[e.p].base+'/models',{headers:{authorization:'Bearer '+e.k}});
+      if(r.ok){e.dead=0;e.cd=0;e.why='';ok++}
+      else if(r.status===401||r.status===403||(e.p==='gemini'&&r.status===400)){e.dead=1;e.why='chave inválida';bad++}
+      else if(r.status===429){e.cd=Date.now()+60000;e.why='limite atingido';bad++}
+      else bad++;
+    }catch(x){bad++}
+  }
+  save('dragon_cfg',S);plist();
+  $('#pnote').textContent=ok+' válida(s), '+bad+' com problema. O teste não gasta tokens, mas também não detecta cota diária esgotada.';
+};
+$('#prst').onclick=()=>{S.pool.forEach(e=>{e.dead=0;e.cd=0;e.why=''});save('dragon_cfg',S);plist()};
+$('#prov').onchange=()=>{stash();cur=$('#prov').value;fillProv()};
+$('#blist').onclick=async()=>{
+  stash();const P=PROV[cur],key=S.keys[cur]||'';let ids=[];
+  try{
+    if(P.kind==='gem'){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+encodeURIComponent(key));await chk(r);ids=(await r.json()).models.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}
+    else if(P.kind==='ant'){const r=await fetch('https://api.anthropic.com/v1/models?limit=100',{headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});await chk(r);ids=(await r.json()).data.map(m=>m.id)}
+    else{const base=(P.base||S.base||'').replace(/\/$/,'');const r=await fetch(base+'/models',{headers:key?{authorization:'Bearer '+key}:{}});await chk(r);ids=(await r.json()).data.map(m=>m.id);if(cur==='openrouter')ids=ids.filter(i=>i.endsWith(':free'))}
+    $('#mods').innerHTML=ids.map(m=>`<option value="${m}">`).join('');
+    $('#blist').textContent=ids.length+' modelos carregados: toque no campo Modelo';
+  }catch(e){alert('Erro ao listar: '+e.message)}
+};
+$('#bok').onclick=()=>{
+  stash();S.provider=$('#prov').value;S.pmode=$('#pmode').value;
+  S.maxOut=Math.max(1000,+$('#maxOut').value||16000);S.budget=Math.max(10000,+$('#budget').value||2000000);
+  S.sys=$('#sys').value.trim()||DEF_SYS;S.brief=$('#brief').value;
+  save('dragon_cfg',S);usage();$('#cfg').classList.remove('on');
+};
+$('#rst').onclick=()=>{S.used=0;save('dragon_cfg',S);usage()};
+$('#dsys').onclick=()=>{$('#sys').value=DEF_SYS};
+$('#bclr').onclick=()=>{if(confirm('Apagar toda a conversa?')){msgs=[];save('dragon_msgs',msgs);render();$('#cfg').classList.remove('on')}};
+usage();render();
+if(!KEY()&&!S.pool.length)setTimeout(openCfg,300);
+</script>
+</body>
+</html>
